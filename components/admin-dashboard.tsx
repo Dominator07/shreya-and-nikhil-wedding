@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createClient, type Session } from "@supabase/supabase-js";
-import { Download, LoaderCircle, LogOut, Send, Trash2 } from "lucide-react";
+import { Download, LoaderCircle, LogOut, Send, Sparkles, Trash2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { AmenityManager } from "@/components/amenity-manager";
 import { AccommodationReleaseControl } from "@/components/accommodation-release-control";
@@ -92,6 +92,16 @@ export function AdminDashboard() {
     else { setUpdateDraft(""); setMessage("Update posted for guests."); await loadDashboard(); }
   }
 
+  async function featurePledge(post: Post) {
+    if (!supabase || post.message_kind !== "pledge") return;
+    const featuredMessage = `Check this out — ${post.display_name} has pledged: “${post.message}”`;
+    setBusy(true);
+    const { error } = await supabase.from("live_updates").insert({ message: featuredMessage });
+    setBusy(false);
+    if (error) setMessage("Couldn’t feature that pledge. Confirm admin access is enabled in Supabase.");
+    else { setMessage("Pledge featured on the guest Updates page."); await loadDashboard(); }
+  }
+
   async function deleteRow(table: "chat_messages" | "live_updates", id: string) {
     if (!supabase) return;
     const { error } = await supabase.from(table).delete().eq("id", id);
@@ -145,7 +155,7 @@ export function AdminDashboard() {
       <AmenityManager />
       <AccommodationReleaseControl />
       <StoryInstagramVisibilityControl />
-      <section className="admin-card"><div className="admin-section-heading"><div><p className="eyebrow">Guest conversation</p><h2>Pledges & chat <small>{posts.length} recent posts</small></h2></div></div><div className="admin-list">{posts.map((post) => <article className="admin-list-row" key={post.id}><div><strong>{post.display_name}</strong><span className="admin-post-meta">{post.relationship} · {post.message_kind} · {localTime(post.created_at)}</span><p>{post.message}</p></div><button className="admin-icon-button" aria-label={`Delete post by ${post.display_name}`} onClick={() => void deleteRow("chat_messages", post.id)}><Trash2 size={16}/></button></article>)}{!posts.length && <p className="admin-muted">No guest posts yet.</p>}</div></section>
+      <section className="admin-card"><div className="admin-section-heading"><div><p className="eyebrow">Guest conversation</p><h2>Pledges & chat <small>{posts.length} recent posts</small></h2><p className="admin-muted">Feature a thoughtful or funny pledge in Updates for everyone to see.</p></div></div><div className="admin-list">{posts.map((post) => <article className="admin-list-row" key={post.id}><div><strong>{post.display_name}</strong><span className="admin-post-meta">{post.relationship} · {post.message_kind} · {localTime(post.created_at)}</span><p>{post.message}</p></div><div className="admin-row-actions">{post.message_kind === "pledge" && <button className="admin-secondary admin-feature-pledge" type="button" disabled={busy} onClick={() => void featurePledge(post)}><Sparkles size={14}/> Feature in Updates</button>}<button className="admin-icon-button" aria-label={`Delete post by ${post.display_name}`} onClick={() => void deleteRow("chat_messages", post.id)}><Trash2 size={16}/></button></div></article>)}{!posts.length && <p className="admin-muted">No guest posts yet.</p>}</div></section>
       <section className="admin-card"><div className="admin-section-heading"><div><p className="eyebrow">Guest responses</p><h2>Guest list & RSVPs <small>{rsvps.filter((r) => r.rsvp_attending !== null).length} replies · {rsvps.filter((r) => r.rsvp_attending === true).length} attending · {rsvps.filter((r) => r.rsvp_attending === null).length} awaiting</small></h2></div><button className="admin-secondary" onClick={downloadCsv} disabled={!rsvps.length}><Download size={15}/> Download CSV</button></div>
         {busy && !rsvps.length ? <p className="admin-muted">Loading guest list…</p> : <div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Guest</th><th>WhatsApp</th><th>Attending</th><th>Guests</th><th>Submitted</th></tr></thead><tbody>{rsvps.map((rsvp) => <tr key={rsvp.id}><td>{rsvp.display_name}</td><td>{(rsvp.rsvp_whatsapp_number ?? rsvp.master_whatsapp_number) ? <a href={`https://wa.me/${(rsvp.rsvp_whatsapp_number ?? rsvp.master_whatsapp_number)!.replace(/\D/g, "")}`} target="_blank" rel="noreferrer">{rsvp.rsvp_whatsapp_number ?? rsvp.master_whatsapp_number}</a> : "—"}</td><td>{rsvp.rsvp_attending === null ? "Awaiting reply" : rsvp.rsvp_attending ? "Yes" : "No"}</td><td>{rsvp.rsvp_guest_names.length ? rsvp.rsvp_guest_names.join(", ") : "—"}</td><td>{rsvp.rsvp_submitted_at ? localTime(rsvp.rsvp_submitted_at) : "—"}</td></tr>)}</tbody></table>{!rsvps.length && <p className="admin-muted">The guest list is empty.</p>}</div>}
       </section>
