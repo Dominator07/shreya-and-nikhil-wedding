@@ -224,6 +224,7 @@ export function GuestChat() {
           "I pledge to cheer for both sides equally—even during the dance-off.",
           "I pledge to make one new friend before the first celebration is over.",
           "I pledge to give the happy couple ₹1 lakh as a wedding gift (in spirit, of course!).",
+          "I pledge to out-push-up anyone else who dares enter the competition.",
         ].map((prompt) => <button type="button" key={prompt} onClick={() => startPledge(prompt)}><span>✳</span>{prompt}<small>Add this pledge</small></button>)}
       </div>
       <p className="pledge-instruction">Tap a promise to make it yours, or write a completely new one in the guest chat below.</p>
