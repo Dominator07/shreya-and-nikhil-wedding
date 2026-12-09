@@ -8,11 +8,10 @@ import { readVerifiedGuest } from "@/lib/guest-session";
 import { CoupleMonogram } from "@/components/couple-monogram";
 
 const tabs = [
+  ["Updates", "/updates"],
   ["Our Story", "/"],
   ["Events Schedule", "/events"],
-  ["Updates", "/updates"],
   ["Pledges", "/chat"],
-  ["What to Wear", "/what-to-wear"],
   ["Guest Guide", "/nashik"],
   ["RSVP", "/rsvp"],
 ] as const;
