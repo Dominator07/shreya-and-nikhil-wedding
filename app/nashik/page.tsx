@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { siteAsset } from "@/lib/site-path";
 import { ArrowUpRight, Compass, Grape, Landmark, Navigation } from "lucide-react";
 import { PageHeading } from "@/components/page-heading";
 import { GuestAccommodation } from "@/components/guest-accommodation";
 import { GuestAmenities } from "@/components/guest-amenities";
+import { ResortMap } from "@/components/resort-map";
 
 export const metadata: Metadata = { title: "Guest Guide | Shreya & Nikhil" };
 
@@ -43,6 +43,8 @@ export default function NashikPage() {
     <PageHeading kicker="A little time together in Nashik" title={<>Where we’ll celebrate<br/><em>and beyond.</em></>} subtitle="First, a glimpse of Grape County, where we’ll celebrate. Then, a few ideas for exploring nearby."/>
     <a className="guest-guide-navigation" href="https://www.google.com/maps/search/?api=1&query=Grape%20County%20Resort%20Nashik" target="_blank" rel="noreferrer"><span className="guest-guide-navigation-icon"><Navigation size={19}/></span><span><strong>Driving to Grape County?</strong><small>Open directions in Google Maps and plan your route.</small></span><ArrowUpRight size={17}/></a>
 
+    <div className="guest-guide-map"><ResortMap includeGuestStay /></div>
+
     <section className="resort-overview" id="the-resort" aria-labelledby="resort-overview-title">
       <header className="resort-overview-heading">
         <div><p className="eyebrow">First, our home for the celebrations</p><h2 id="resort-overview-title">Grape County<br/><em>Eco Resort & Villas</em></h2><p>Set among the Anjaneri hills, Grape County brings together open landscapes, lakes and nature experiences. Have a look around the resort and its guest experiences.</p></div>
@@ -53,7 +55,7 @@ export default function NashikPage() {
         <div className="resort-highlight-copy"><h3>{highlight.name}</h3><p>{highlight.detail}</p><span>Explore at Grape County <ArrowUpRight size={14}/></span></div>
       </a>)}</div>
       <div className="resort-extras">
-        <article className="resort-extra-card"><p className="eyebrow">Where we’ll gather</p><h3>Our celebration spaces</h3><ul><li>Forest Tent Lawn <span>Haldi</span></li><li>Amphitheatre <span>Sangeet</span></li><li>Turf Lawn <span>Wedding</span></li><li>The Deck <span>Celebratory Dinner</span></li></ul><Link href="/events#resort-map-title">See them on the resort map <ArrowUpRight size={14}/></Link></article>
+        <article className="resort-extra-card"><p className="eyebrow">Where we’ll gather</p><h3>Our celebration spaces</h3><ul><li>Forest Tent Lawn <span>Haldi</span></li><li>Amphitheatre <span>Sangeet</span></li><li>Turf Lawn <span>Wedding</span></li><li>The Deck <span>Celebratory Dinner</span></li></ul><a href="#resort-map-title">See them on the resort map <ArrowUpRight size={14}/></a></article>
         <article className="resort-extra-card"><p className="eyebrow">In between the festivities</p><h3>Make yourself at home</h3><p>Grape County also features dining at The Deck and Windmill Café, Earth Spa, and a range of outdoor activities. Ask the resort directly about access, timings and availability during your stay.</p><div className="resort-extra-links"><a href="https://grapecounty.in/experiences/" target="_blank" rel="noreferrer">Explore experiences <ArrowUpRight size={14}/></a><a href="https://grapecounty.in/" target="_blank" rel="noreferrer">Resort website <ArrowUpRight size={14}/></a></div></article>
       </div>
       <p className="resort-overview-foot">Experiences, timings and availability can change. Please confirm directly with the resort before making plans.</p>
