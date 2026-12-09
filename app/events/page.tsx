@@ -4,7 +4,6 @@ import Link from "next/link";
 import { CalendarDays, Clock3, MapPin } from "lucide-react";
 import { CountdownAndUpdates } from "@/components/countdown-and-updates";
 import { PageHeading } from "@/components/page-heading";
-import { ResortMap } from "@/components/resort-map";
 import { siteAsset } from "@/lib/site-path";
 
 export const metadata: Metadata = { title: "Events Schedule | Shreya & Nikhil" };
@@ -42,6 +41,5 @@ export default function EventsPage() {
       </div>
     </div>
     <div className="schedule-foot"><CalendarDays size={17}/><span>For any changes to timings during the celebrations, please refer to <Link href="/updates">Updates</Link>.</span></div>
-    <ResortMap />
   </div>;
 }
