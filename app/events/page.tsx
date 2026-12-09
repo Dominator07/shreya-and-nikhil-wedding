@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CalendarDays, Clock3, MapPin } from "lucide-react";
 import { CountdownAndUpdates } from "@/components/countdown-and-updates";
 import { PageHeading } from "@/components/page-heading";
+import { ResortMap } from "@/components/resort-map";
 import { siteAsset } from "@/lib/site-path";
 
 export const metadata: Metadata = { title: "Events Schedule | Shreya & Nikhil" };
@@ -16,12 +17,6 @@ const events = [
 ];
 
 const eventImageFolders = ["haldi", "sangeet", "wedding", "dinner"];
-const outfitAspectRatios = [
-  [400 / 1024, 350 / 1024, 370 / 1024, 416 / 1024],
-  [380 / 1024, 380 / 1024, 375 / 1024, 401 / 1024],
-  [774 / 2032, 380 / 1024, 370 / 1024, 396 / 1024],
-  [380 / 1024, 380 / 1024, 759 / 2072, 401 / 1024],
-];
 
 export default function EventsPage() {
   return <div className="page-wrap inner-page combined-schedule-page">
@@ -41,11 +36,12 @@ export default function EventsPage() {
         <section className="celebration-attire-copy" role="cell" aria-label={`${event.name} outfit inspiration`}>
           <div className="celebration-attire-heading"><div className="lookbook-swatches" role="img" aria-label={`${event.name} outfit palette`}>{event.palette.map((color) => <i key={color} style={{ backgroundColor: color }} />)}</div></div>
           <p className="celebration-attire-description">{event.attire}</p>
-          <div className="celebration-outfit-grid">{event.photos.map((outfit) => <figure key={outfit.name}><div className="celebration-outfit-photo" style={{ aspectRatio: String(outfitAspectRatios[index][outfit.index]) }}><Image src={siteAsset(outfit.path ?? `/images/${eventImageFolders[index]}-look-${outfit.index + 1}.webp`)} alt={`${event.name} outfit inspiration: ${outfit.name}`} fill sizes="(max-width: 650px) 46vw, (max-width: 900px) 38vw, 18vw" /></div><figcaption>{outfit.name}</figcaption></figure>)}</div>
+          <div className="celebration-outfit-grid">{event.photos.map((outfit) => <figure key={outfit.name}><div className="celebration-outfit-photo"><Image src={siteAsset(outfit.path ?? `/images/${eventImageFolders[index]}-look-${outfit.index + 1}.webp`)} alt={`${event.name} outfit inspiration: ${outfit.name}`} fill sizes="(max-width: 650px) 46vw, (max-width: 900px) 38vw, 18vw" /></div><figcaption>{outfit.name}</figcaption></figure>)}</div>
         </section>
       </article>)}
       </div>
     </div>
     <div className="schedule-foot"><CalendarDays size={17}/><span>For any changes to timings during the celebrations, please refer to <Link href="/updates">Updates</Link>.</span></div>
+    <ResortMap />
   </div>;
 }
