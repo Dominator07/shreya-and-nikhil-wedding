@@ -14,7 +14,8 @@ const TEAM_KEY = "nikhil-shreya-chat-team";
 export function GuestAccessGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isAdminPage = pathname?.startsWith("/admin");
+  const isAdminPage = pathname?.startsWith("/admin") || pathname?.startsWith("/hotel");
+  const isPreArrivalPage = ["/check-in", "/documents", "/rsvp"].includes(pathname?.replace(/\/$/, "") ?? "");
   const [guest, setGuest] = useState<VerifiedGuest | null>(null);
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
@@ -27,6 +28,7 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
   const gateRef = useRef<HTMLElement>(null);
   const underlayRef = useRef<HTMLDivElement>(null);
   const filmFlightRef = useRef<HTMLDivElement>(null);
+  const arrivalReturnPath = useRef<string | null>(null);
 
   useEffect(() => {
     if (transitionStage !== "validated") return;
@@ -86,6 +88,10 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
         setGuest(transitionGuest);
         setTransitionGuest(null);
         setTransitionStage("idle");
+        if (arrivalReturnPath.current && pathname !== arrivalReturnPath.current) {
+          router.replace(arrivalReturnPath.current);
+          arrivalReturnPath.current = null;
+        }
         requestAnimationFrame(() => window.scrollTo(0, scrollTop));
       }, 1600);
     });
@@ -93,7 +99,7 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
   }, [pathname, router, transitionGuest, transitionStage]);
 
   useEffect(() => {
-    if (isAdminPage) {
+    if (isAdminPage || isPreArrivalPage) {
       setChecking(false);
       return;
     }
@@ -104,12 +110,16 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
       return;
     }
     setChecking(false);
-  }, [isAdminPage]);
+  }, [isAdminPage, isPreArrivalPage]);
 
   async function checkInvitation(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const first = firstName.trim().replace(/\s+/g, " ");
     const last = lastName.trim().replace(/\s+/g, " ");
+    if (/\s/.test(first) || /\s/.test(last)) {
+      setStatus("Please enter only your first and last name, without a middle name.");
+      return;
+    }
     if (!first) {
       setFailed(true);
       return;
@@ -141,6 +151,8 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
       setGuest(match);
       return;
     }
+    const currentPath = pathname?.replace(/\/$/, "");
+    arrivalReturnPath.current = currentPath && ["/check-in", "/documents", "/rsvp"].includes(currentPath) ? currentPath : null;
     setTransitionGuest(match);
     setTransitionStage("validated");
   }
@@ -157,7 +169,7 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
     setStatus("");
   }
 
-  if (isAdminPage) return <>{children}</>;
+  if (isAdminPage || isPreArrivalPage) return <>{children}</>;
   if (checking) return <main className="guest-gate-loading" role="status"><LoaderCircle className="spin" size={22}/> Checking your invitation…</main>;
   if (!guest) return <>
     {transitionGuest && <div ref={underlayRef} className={`guest-transition-underlay${transitionStage === "photo-flight" ? " is-revealing" : ""}`} aria-hidden="true" inert><div className="site-shell">{children}</div></div>}
@@ -172,7 +184,7 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
       <div className="guest-gate-animation" aria-hidden="true"><span className="gate-orbit gate-orbit-one"/><span className="gate-orbit gate-orbit-two"/><span className="gate-flower">✿</span><span className="gate-spark gate-spark-one">✧</span><span className="gate-spark gate-spark-two">✦</span></div>
       <p className="guest-gate-welcome">You’re in the right place</p>
       <h1 id="guest-gate-title">Your invitation<br/><em>awaits.</em></h1>
-      <p className="guest-gate-intro">Enter your name as it appears on your invitation. If your invitation has one name, leave the last name blank.</p>
+      <p className="guest-gate-intro">Enter your first and last name as they appear on your invitation. If your invitation has one name, leave the last name blank.</p>
       {transitionStage === "validated" && transitionGuest && <p className="guest-gate-confirmation" role="status"><Check size={17}/><span><strong>Invitation found for {transitionGuest.display_name}.</strong><small>Welcome in — your celebration is just ahead.</small></span></p>}
       <form className="guest-gate-form" onSubmit={checkInvitation}>
         <label>First name<input value={firstName} onChange={(event) => setFirstName(event.target.value)} autoComplete="given-name" required maxLength={80} /></label>
@@ -181,7 +193,7 @@ export function GuestAccessGate({ children }: { children: ReactNode }) {
       </form>
       {failed && <div className="guest-lookup-error" role="alert"><p>Failed to look up guest. Please try again.</p><strong>Find My Invitation</strong><span>Can't find your name? Reach out to us and we'll help you out.</span></div>}
       {status && <p className="guest-gate-status" role="status">{status}</p>}
-      <p className="guest-gate-footnote">If your invitation includes a middle name, leave it out here.</p>
+      <p className="guest-gate-footnote">Please leave out any middle names.</p>
     </section>
     </main>
   </>;

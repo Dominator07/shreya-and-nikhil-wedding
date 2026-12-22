@@ -13,7 +13,7 @@ const tabs = [
   ["Events Schedule", "/events"],
   ["Pledges", "/chat"],
   ["Guest Guide", "/nashik"],
-  ["RSVP", "/rsvp"],
+  ["Pre-Arrival", "/check-in"],
 ] as const;
 
 export function SiteHeader() {

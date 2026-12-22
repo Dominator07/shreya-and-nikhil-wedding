@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
-const SETTING_KEY = "accommodation_details_visible";
-
-export function AccommodationReleaseControl() {
+export function AccommodationReleaseControl({ kind }: { kind: "own" | "search" }) {
+  const key = kind === "own" ? "accommodation_details_visible" : "guest_accommodation_search_visible";
+  const title = kind === "own" ? "Your allocation" : "Find another guest";
   const supabase = useMemo(() => createSupabaseBrowserClient(), []);
   const [visible, setVisible] = useState(false);
   const [ready, setReady] = useState(false);
@@ -14,38 +14,37 @@ export function AccommodationReleaseControl() {
   const [message, setMessage] = useState("");
 
   useEffect(() => {
-    if (!supabase) { setReady(true); setMessage("Connect Supabase to manage accommodation visibility."); return; }
+    if (!supabase) { setMessage("Connect Supabase to manage visibility."); return; }
     let active = true;
-    void supabase.from("wedding_settings").select("bool_value").eq("key", SETTING_KEY).maybeSingle().then(({ data, error }) => {
+    void supabase.from("wedding_settings").select("key, bool_value")
+      .in("key", ["accommodation_details_visible", "guest_accommodation_search_visible"]).then(({ data, error }) => {
       if (!active) return;
-      setReady(true);
-      if (error || !data) setMessage("Run the accommodation release migration in Supabase to enable this control.");
-      else setVisible(data.bool_value === true);
+      if (error || !data?.some(row => row.key === "guest_accommodation_search_visible")) {
+        setMessage("Apply migration 014 to enable separate accommodation controls."); return;
+      }
+      setVisible(data.some(row => row.key === key && row.bool_value === true)); setReady(true);
     });
     return () => { active = false; };
-  }, [supabase]);
+  }, [supabase, key]);
 
   async function toggle() {
     if (!supabase || !ready) return;
     const next = !visible;
-    if (next && !window.confirm("Publish room and villa details to guests now? Guests will be able to search other guests’ stays too.")) return;
-    setSaving(true);
-    setMessage("");
-    const { error } = await supabase.from("wedding_settings")
-      .update({ bool_value: next, updated_at: new Date().toISOString() })
-      .eq("key", SETTING_KEY);
+    if (next && kind === "search" && !window.confirm("Allow guests to search other guests’ room and villa allocations?")) return;
+    setSaving(true); setMessage("");
+    const { error } = await supabase.from("wedding_settings").update({ bool_value: next, updated_at: new Date().toISOString() }).eq("key", key);
     setSaving(false);
-    if (error) { setMessage("Couldn’t change accommodation visibility. Please check admin access and try again."); return; }
-    setVisible(next);
-    setMessage(next ? "Room and villa details are now visible to guests." : "Room and villa details are hidden from guests.");
+    if (error) { setMessage("Couldn’t change visibility. Please try again."); return; }
+    setVisible(next); setMessage(next ? "Now visible to guests." : "Now hidden from guests.");
   }
 
   return <section className="admin-card accommodation-release-control">
-    <div className="admin-section-heading"><div><p className="eyebrow">Guest Guide · accommodation</p><h2>Room & villa details</h2></div><span className={`release-status${visible ? " is-visible" : ""}`}>{visible ? "Visible to guests" : "Hidden from guests"}</span></div>
-    <p className="admin-muted">Room numbers, villa assignments and guest search stay hidden until you release them. The Guest Guide updates automatically when this switch changes.</p>
-    <button className="admin-secondary" type="button" onClick={() => void toggle()} disabled={!supabase || !ready || saving || Boolean(message.startsWith("Run the accommodation"))}>
+    <div className="admin-section-heading"><div><p className="eyebrow">Guest Guide · accommodation</p><h2>{title}</h2></div>
+      <span className={`release-status${visible ? " is-visible" : ""}`}>{visible ? "Visible to guests" : "Hidden from guests"}</span></div>
+    <p className="admin-muted">{kind === "own" ? "Show each invited guest their own room or villa." : "Allow guests to look up other guests’ room or villa allocations."}</p>
+    <button className="admin-secondary" type="button" disabled={!ready || saving} onClick={() => void toggle()}>
       {saving ? <LoaderCircle size={16} className="spin"/> : visible ? <EyeOff size={16}/> : <Eye size={16}/>}
-      {visible ? "Hide accommodation details" : "Publish accommodation details"}
+      {visible ? "Hide" : "Show"} {title.toLowerCase()}
     </button>
     {message && <p className="admin-status" role="status">{message}</p>}
   </section>;

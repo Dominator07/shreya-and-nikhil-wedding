@@ -4,11 +4,12 @@ import { FormEvent, useEffect, useState } from "react";
 import { LoaderCircle, MapPin, Search } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { readVerifiedGuest } from "@/lib/guest-session";
+import { accommodationDisplay, accommodationLabels, type StoredAccommodationType } from "@/lib/accommodation";
 
 type GuestStay = {
   guest_id: string;
   display_name: string;
-  property_type: "main_hotel" | "villa";
+  property_type: StoredAccommodationType;
   property_name: string;
   room_number: string | null;
 };
@@ -16,12 +17,12 @@ type GuestStay = {
 function StayDetails({ stay }: { stay: GuestStay }) {
   if (stay.property_type === "villa") {
     return <div className="stay-details stay-details-villa">
-      <p><MapPin size={16}/><span><strong>{stay.property_name}</strong></span></p>
+      <p><MapPin size={16}/><span><strong>{accommodationDisplay(stay.property_type, stay.property_name, stay.room_number)}</strong></span></p>
     </div>;
   }
 
   return <div className="stay-details">
-    <p><MapPin size={16}/><span><small>Location</small><strong>Main Hotel Premise</strong></span></p>
+    <p><MapPin size={16}/><span><small>Location</small><strong>{accommodationLabels[stay.property_type]}</strong></span></p>
     <p className="stay-room-number"><span><small>Room number</small><strong>{stay.room_number}</strong></span></p>
   </div>;
 }
@@ -31,6 +32,7 @@ export function GuestAccommodation() {
   const [ownLoading, setOwnLoading] = useState(true);
   const [ownStatus, setOwnStatus] = useState("");
   const [detailsVisible, setDetailsVisible] = useState(false);
+  const [searchVisible, setSearchVisible] = useState(false);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState<GuestStay[]>([]);
   const [searching, setSearching] = useState(false);
@@ -52,11 +54,14 @@ export function GuestAccommodation() {
 
     let active = true;
     const loadStay = async () => {
-      const { data: setting, error: settingError } = await supabase.from("wedding_settings")
-        .select("bool_value").eq("key", "accommodation_details_visible").maybeSingle();
+      const { data: settings, error: settingError } = await supabase.from("wedding_settings")
+        .select("key, bool_value").in("key", ["accommodation_details_visible", "guest_accommodation_search_visible"]);
       if (!active) return;
-      const visible = !settingError && setting?.bool_value === true;
+      const visible = !settingError && Boolean(settings?.some(s => s.key === "accommodation_details_visible" && s.bool_value === true));
+      const search = !settingError && Boolean(settings?.some(s => s.key === "guest_accommodation_search_visible" && s.bool_value === true));
       setDetailsVisible(visible);
+      setSearchVisible(search);
+      if (!search) { setMatches([]); setSearchStatus(""); }
       if (!visible) {
         setOwnStay(null);
         setMatches([]);
@@ -76,7 +81,7 @@ export function GuestAccommodation() {
     };
     void loadStay();
     const channel = supabase.channel("accommodation-release-setting")
-      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "wedding_settings", filter: "key=eq.accommodation_details_visible" }, () => {
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "wedding_settings", filter: undefined }, () => {
         setOwnLoading(true);
         void loadStay();
       })
@@ -86,7 +91,7 @@ export function GuestAccommodation() {
 
   async function findGuest(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!detailsVisible) {
+    if (!searchVisible) {
       setSearchStatus("Guest accommodation details will be shared closer to the celebration.");
       return;
     }
@@ -124,7 +129,7 @@ export function GuestAccommodation() {
       </article>
       <div className="accommodation-search-panel">
         <p className="accommodation-card-label" id="guest-accommodation-title">Find another guest</p>
-        {detailsVisible ? <>
+        {searchVisible ? <>
           <p className="accommodation-search-note">Search by first or last name to find an assigned room or villa.</p>
           <form className="accommodation-search-form" onSubmit={findGuest}>
             <label className="sr-only" htmlFor="guest-stay-search">Guest name</label>
