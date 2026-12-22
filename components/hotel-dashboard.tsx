@@ -1,17 +1,17 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
-import { Camera, Download, LogOut, Upload } from "lucide-react";
+import { Download, LogOut, Upload } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { downloadHotelArchive } from "@/lib/hotel-bulk-download";
+import { StaffDocumentUpload } from "@/components/staff-document-upload";
 import { HotelDocumentIndex } from "@/components/hotel-document-index";
 import { HotelCheckinRoster } from "@/components/hotel-checkin-roster";
 import { PortalSignIn } from "@/components/portal-sign-in";
 
 type DocumentRecord = { id: string; object_path: string; display_filename: string };
-type HotelGuest = { guest_id: string; guest_name: string; room_number: string | null; property_name: string | null; documents: DocumentRecord[] };
 
 export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
   const client = useMemo(() => createSupabaseBrowserClient(), []);
@@ -22,10 +22,6 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [uploadOpen, setUploadOpen] = useState(false);
-  const [uploadQuery, setUploadQuery] = useState("");
-  const [uploadGuests, setUploadGuests] = useState<HotelGuest[]>([]);
-  const [selectedGuest, setSelectedGuest] = useState("");
-  const [findingGuest, setFindingGuest] = useState(false);
   const [bulkProgress, setBulkProgress] = useState("");
 
   useEffect(() => {
@@ -48,26 +44,6 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
     });
     return () => { active = false; };
   }, [client, session]);
-
-  useEffect(() => {
-    setUploadGuests([]);
-    setSelectedGuest("");
-    if (!client || !allowed || !uploadOpen || !uploadQuery.trim()) {
-      setFindingGuest(false);
-      return;
-    }
-    let active = true;
-    setFindingGuest(true);
-    const timer = window.setTimeout(() => {
-      void client.rpc("hotel_search_guest_documents", { p_query: uploadQuery.trim() }).then(({ data, error }) => {
-        if (!active) return;
-        setFindingGuest(false);
-        if (error) { setMessage("Couldn’t find guests. Please try again."); return; }
-        setUploadGuests(((data ?? []) as HotelGuest[]).filter((guest) => guest.property_name !== "Unverified submission"));
-      });
-    }, 250);
-    return () => { active = false; window.clearTimeout(timer); };
-  }, [client, allowed, uploadOpen, uploadQuery]);
 
   async function download(doc: DocumentRecord) {
     if (!client) return;
@@ -112,35 +88,6 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
     setRevision((value) => value + 1);
   }
 
-  async function upload(event: FormEvent<HTMLFormElement>, guestId: string) {
-    event.preventDefault();
-    if (!client || !session) return;
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const selected = formData.get("document");
-    const file = selected instanceof File && selected.size ? selected : formData.get("camera");
-    if (!(file instanceof File) || !file.size) { setMessage("Choose a document first."); return; }
-    const types: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
-    const extension = types[file.type];
-    if (!extension || file.size > 5 * 1024 * 1024) { setMessage("Choose a JPG, PNG, WebP or PDF up to 5 MB."); return; }
-    setBusy(true);
-    const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
-    const result = await client.storage.from("guest-id-proofs").upload(path, file, { contentType: file.type, upsert: false });
-    if (result.error) { setBusy(false); setMessage("Couldn’t upload the document."); return; }
-    const registered = await client.rpc("hotel_register_guest_document", { p_guest_id: guestId, p_path: path });
-    if (registered.error) {
-      await client.storage.from("guest-id-proofs").remove([path]);
-      setBusy(false); setMessage("Couldn’t register the document."); return;
-    }
-    form.reset();
-    setBusy(false);
-    setMessage("Document uploaded.");
-    setRevision((value) => value + 1);
-    setUploadOpen(false);
-    setUploadQuery("");
-    setSelectedGuest("");
-  }
-
   if (loading) return <p role="status">Checking sign-in…</p>;
   if (!client) return <p>Connect Supabase to use the hotel dashboard.</p>;
   return <section className="hotel-dashboard">
@@ -160,7 +107,7 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
         {tab === "master" ? <HotelCheckinRoster client={client} revision={revision}/> : <>
         <h2>ID Search</h2>
         <div className="hotel-dashboard-actions">
-        <button type="button" className="hotel-upload-trigger" disabled={busy} onClick={() => { setUploadOpen(!uploadOpen); setUploadQuery(""); setMessage(""); }}>
+        <button type="button" className="hotel-upload-trigger" disabled={busy} onClick={() => { setUploadOpen(!uploadOpen); setMessage(""); }}>
           <Upload size={16}/> {uploadOpen ? "Close upload" : "Upload document"}
         </button>
         <button type="button" className="hotel-upload-trigger" disabled={busy} onClick={() => void downloadAll()}>
@@ -168,26 +115,9 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
         </button>
         </div>
         <p className="hotel-archive-note">The ZIP includes every ID document and a guest/room manifest, regardless of the current search. It contains sensitive information. Store it securely.</p>
-        {uploadOpen && <section className="hotel-new-upload">
-          <h3>Upload for a guest</h3>
-          <label className="field"><span>Find guest by name or room number</span>
-            <input type="search" value={uploadQuery} onChange={(event) => setUploadQuery(event.target.value)} placeholder="Enter a name or room number"/>
-          </label>
-          {findingGuest ? <p role="status">Finding guests…</p> : uploadQuery.trim() && uploadGuests.length === 0 ? <p>No matching guests.</p> : null}
-          {uploadGuests.length > 0 && <label className="field"><span>Select guest</span>
-            <select value={selectedGuest} onChange={(event) => setSelectedGuest(event.target.value)}>
-              <option value="">Choose a guest</option>
-              {uploadGuests.map((guest) => <option key={guest.guest_id} value={guest.guest_id}>
-                {guest.guest_name}{guest.room_number ? ` · Room ${guest.room_number}` : guest.property_name ? ` · ${guest.property_name}` : ""}
-              </option>)}
-            </select>
-          </label>}
-          {selectedGuest && <form className="hotel-upload-form" onSubmit={(event) => void upload(event, selectedGuest)}>
-            <label>Choose ID image or PDF <input name="document" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"/></label>
-            <label><Camera size={15}/> Or take a photo <input name="camera" type="file" accept="image/*" capture="environment"/></label>
-            <button type="submit" disabled={busy}><Upload size={15}/> Upload file</button>
-          </form>}
-        </section>}
+        {uploadOpen && <StaffDocumentUpload client={client} onDone={() => {
+          setUploadOpen(false); setRevision(value => value + 1); setMessage("ID saved.");
+        }} onCancel={() => setUploadOpen(false)}/>}
         <HotelDocumentIndex client={client} revision={revision} busy={busy} onDownload={download} onRemove={remove}
           onChanged={() => setRevision(value => value + 1)} />
         </>}

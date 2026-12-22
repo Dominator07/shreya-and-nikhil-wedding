@@ -2,7 +2,8 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Camera, Check, Pencil, Search, Undo2, Upload, X } from "lucide-react";
+import { Check, Pencil, Search, Undo2, Upload } from "lucide-react";
+import { StaffDocumentUpload } from "@/components/staff-document-upload";
 import { guestSideLabels, type GuestSide } from "@/lib/guest-side";
 import { accommodationDisplay, accommodationLabels, type AccommodationType, type StoredAccommodationType } from "@/lib/accommodation";
 
@@ -81,35 +82,6 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
     await load();
   }
 
-  async function uploadId(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!uploadingFor || busy) return;
-    const form = event.currentTarget;
-    const formData = new FormData(form);
-    const selected = formData.get("document");
-    const file = selected instanceof File && selected.size ? selected : formData.get("camera");
-    const extensions: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
-    if (!(file instanceof File) || !file.size || !extensions[file.type] || file.size > 5 * 1024 * 1024) {
-      setNotice("Choose a JPG, PNG, WebP or PDF up to 5 MB."); return;
-    }
-    setBusy(true); setNotice("");
-    try {
-      const { data: { user }, error: authError } = await client.auth.getUser();
-      if (authError || !user) { setNotice("Please sign in again to upload."); return; }
-      const path = `${user.id}/${crypto.randomUUID()}.${extensions[file.type]}`;
-      const stored = await client.storage.from("guest-id-proofs").upload(path, file, { contentType: file.type, upsert: false });
-      if (stored.error) { setNotice("Couldn’t upload the document."); return; }
-      const registered = await client.rpc("hotel_register_guest_document", { p_guest_id: uploadingFor.person_id, p_path: path });
-      if (registered.error) {
-        await client.storage.from("guest-id-proofs").remove([path]);
-        setNotice("Couldn’t register the document. Please try again."); return;
-      }
-      setUploadingFor(null); setNotice("ID uploaded."); await load();
-    } catch {
-      setNotice("Couldn’t complete the upload. Check the connection and try again.");
-    } finally { setBusy(false); }
-  }
-
   function editRoom(person: Person) {
     setEditing(person); setType(person.property_type && person.property_type !== "main_hotel" ? person.property_type : "");
     setRoom(person.room_number ?? (person.property_type === "villa" ? person.property_name ?? "" : ""));
@@ -133,13 +105,8 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
       <input type="search" value={query} placeholder="Name, room, villa or WhatsApp" onChange={e => setQuery(e.target.value)}/>
     </div></label>
     {notice && <p className="form-status" role="status">{notice}</p>}
-    {uploadingFor && <form className="hotel-room-editor" onSubmit={uploadId}>
-      <h3>Upload ID · {uploadingFor.guest_name}</h3>
-      <label className="admin-field">Image or PDF (up to 5 MB)<input type="file" name="document" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"/></label>
-      <label className="admin-field hotel-camera-field"><span><Camera size={15}/> Or take a photo</span><input type="file" name="camera" accept="image/*" capture="environment"/></label>
-      <div className="hotel-roster-actions"><button type="submit" disabled={busy}><Upload size={15}/> Upload ID</button>
-        <button type="button" disabled={busy} onClick={() => setUploadingFor(null)}><X size={15}/> Cancel</button></div>
-    </form>}
+    {uploadingFor && <StaffDocumentUpload key={uploadingFor.person_id} client={client} initialName={uploadingFor.guest_name}
+      onDone={() => { setUploadingFor(null); setNotice("ID saved."); void load(); }} onCancel={() => setUploadingFor(null)}/>}
     {editing && <form className="hotel-room-editor" onSubmit={e => { e.preventDefault(); void saveRoom(); }}>
       <h3>Update stay · {editing.guest_name}</h3>
       <label className="admin-field">Accommodation<select required value={type} onChange={e => setType(e.target.value as typeof type)}>

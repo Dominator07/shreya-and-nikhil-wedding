@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { Camera, Upload, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { Camera, FileUp } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { uploadHelperDocument } from "@/components/guest-id-upload";
+import { IdCamera } from "@/components/id-camera";
+import { GuestNameInput, splitGuestName } from "@/components/guest-name-input";
+import { uploadHelperDocument, uploadPrearrivalDocument } from "@/components/guest-id-upload";
 import { accommodationDisplay, type StoredAccommodationType } from "@/lib/accommodation";
 
 type Guest = {
@@ -18,9 +20,11 @@ export function HelperPortal() {
   const [ready, setReady] = useState(false);
   const [guests, setGuests] = useState<Guest[]>([]);
   const [query, setQuery] = useState("");
-  const [selected, setSelected] = useState<Guest | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [uploadingId, setUploadingId] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
+  const [cameraGuest, setCameraGuest] = useState<Guest | "public" | null>(null);
+  const [name, setName] = useState("");
+  const { first, last } = splitGuestName(name);
 
   useEffect(() => {
     const incoming = new URLSearchParams(window.location.hash.slice(1)).get("key");
@@ -52,22 +56,28 @@ export function HelperPortal() {
 
   useEffect(() => { if (ready && token) void load(); }, [ready, token, load]);
 
-  async function upload(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!selected || busy) return;
-    const form = new FormData(event.currentTarget);
-    const picked = form.get("document");
-    const file = picked instanceof File && picked.size ? picked : form.get("camera");
-    if (!(file instanceof File) || !file.size) { setNotice("Choose a file or take a photo first."); return; }
-    setBusy(true); setNotice("");
+  async function upload(guest: Guest, file: File | undefined) {
+    if (!file || uploadingId) return;
+    setUploadingId(guest.guest_id); setNotice("");
     try {
-      await uploadHelperDocument(file, token, selected.guest_id);
-      setNotice("ID uploaded for " + selected.guest_name + ".");
-      setSelected(null);
+      await uploadHelperDocument(file, token, guest.guest_id);
+      setGuests(current => current.map(row => row.guest_id === guest.guest_id ? { ...row, id_uploaded: true } : row));
+      setNotice("ID uploaded for " + guest.guest_name + ".");
       await load();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Couldn’t upload the ID.");
-    } finally { setBusy(false); }
+    } finally { setUploadingId(null); }
+  }
+
+  async function uploadPublic(file: File) {
+    if (!first.trim() || uploadingId) return;
+    setUploadingId("public"); setNotice("");
+    try {
+      await uploadPrearrivalDocument(file, first, last);
+      setNotice("ID saved for " + [first.trim(), last.trim()].filter(Boolean).join(" ") + ". You can replace it here if needed.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Couldn’t upload the ID.");
+    } finally { setUploadingId(null); }
   }
 
   const term = query.trim().toLowerCase();
@@ -76,22 +86,44 @@ export function HelperPortal() {
     <p className="eyebrow">Shreya & Nikhil · Grape County</p>
     <h1>Check-in helper</h1>
     <p>Find a guest and confirm their allocation. Upload an ID with the guest’s permission.</p>
-    {!ready ? <p role="status">Checking link…</p> : !token ? <p role="alert">Open the private helper link shared by the organiser.</p> : <>
+    {cameraGuest && <IdCamera onClose={() => setCameraGuest(null)} onCapture={file => {
+      const guest = cameraGuest; setCameraGuest(null);
+      if (guest === "public") void uploadPublic(file); else void upload(guest, file);
+    }}/>}
+    {!ready ? <p role="status">Checking…</p> : !token ? <>
+      {notice && <p role="status" className="form-status">{notice}</p>}
+      <section className="hotel-room-editor">
+        <h2>Submit an ID</h2>
+        <p>Enter the guest’s name as it appears on their invitation. Uploading again with the same name in this browser replaces your earlier submission.</p>
+        <GuestNameInput value={name} onChange={setName} disabled={Boolean(uploadingId)}/>
+        <div className="hotel-roster-actions">
+          <button type="button" disabled={!first.trim() || Boolean(uploadingId)} onClick={() => setCameraGuest("public")}><Camera size={15}/> Take photo</button>
+          <label className="table-inline-action helper-file-action"><FileUp size={15}/> Choose file
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" disabled={!first.trim() || Boolean(uploadingId)}
+              onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (file) void uploadPublic(file); }}/>
+          </label>
+        </div>
+        {uploadingId && <p role="status">Uploading…</p>}
+      </section>
+    </> : <>
       {notice && <p role="status" className="form-status">{notice}</p>}
       <label className="field"><span>Search guest or room</span><input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Name, room or villa"/></label>
-      {selected && <form className="hotel-room-editor" onSubmit={upload}>
-        <h2>Upload ID · {selected.guest_name}</h2>
-        <label className="admin-field">Image or PDF (up to 5 MB)<input name="document" type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf"/></label>
-        <label className="admin-field"><span><Camera size={16}/> Or take a photo</span><input name="camera" type="file" accept="image/*" capture="environment"/></label>
-        <div className="hotel-roster-actions"><button disabled={busy} type="submit"><Upload size={15}/> Upload ID</button>
-          <button disabled={busy} type="button" onClick={() => setSelected(null)}><X size={15}/> Cancel</button></div>
-      </form>}
       <div className="hotel-table-scroll"><table className="hotel-data-table">
         <thead><tr><th>Room / Villa</th><th>Guest</th><th>ID status</th><th>Action</th></tr></thead>
         <tbody>{filtered.map(g => <tr key={g.guest_id}>
           <td>{accommodationDisplay(g.property_type, g.property_name, g.room_number)}</td><td><strong>{g.guest_name}</strong></td>
           <td><span className={g.id_uploaded ? "hotel-id-present" : "hotel-id-missing"}>{g.id_uploaded ? "Uploaded" : "Pending"}</span></td>
-          <td>{!g.id_uploaded && <button className="table-inline-action" onClick={() => setSelected(g)}><Upload size={15}/> Upload ID</button>}</td>
+          <td>{uploadingId === g.guest_id ? <span role="status">Uploading…</span> : <div className="helper-row-actions">
+            <button type="button" className="table-inline-action" disabled={Boolean(uploadingId)} onClick={() => setCameraGuest(g)}>
+              <Camera size={15}/> {g.id_uploaded ? "Retake photo" : "Take photo"}
+            </button>
+            <label className="table-inline-action helper-file-action">
+              <FileUp size={15}/> {g.id_uploaded ? "Replace file" : "Choose file"}
+              <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" disabled={Boolean(uploadingId)}
+                aria-label={`Choose ID file for ${g.guest_name}`}
+                onChange={e => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void upload(g, file); }}/>
+            </label>
+          </div>}</td>
         </tr>)}</tbody>
       </table></div>
       {term && !filtered.length && <p>No matching guests.</p>}

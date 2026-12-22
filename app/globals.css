@@ -566,6 +566,10 @@ body{font-size:16px;line-height:1.6;background:#f9f8f4;color:var(--ink)}
 .hotel-data-table .room-cell{font-weight:650;background:#f7f5ed}
 .hotel-data-table tr.is-checked-in td,.hotel-data-table tr.is-checked-in th{background:#e3f1df}
 .hotel-data-table .table-inline-action{display:flex;align-items:center;gap:5px;margin-top:5px;padding:4px 0;border:0;background:transparent;color:#405344;font:600 13px var(--sans);text-align:left;cursor:pointer}
+.helper-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.hotel-data-table .helper-file-action{position:relative;display:inline-flex;margin:0;white-space:nowrap}
+.helper-file-action input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.helper-file-action:focus-within{outline:2px solid #52644e;outline-offset:3px;border-radius:3px}
 .hotel-data-table .hotel-roster-actions{gap:6px}
 .hotel-data-table .hotel-roster-actions button{padding:6px 8px;font-size:12px}
 .hotel-master-table{min-width:850px}
@@ -621,3 +625,15 @@ body{font-size:16px;line-height:1.6;background:#f9f8f4;color:var(--ink)}
 .hotel-master-table .col-phone{width:14%}.hotel-master-table .col-side{width:10%}
 .hotel-master-table .col-id{width:12%}.hotel-master-table .col-status{width:17%}
 .hotel-master-table .col-actions{width:16%}
+.id-camera-dialog{width:min(92vw,560px);max-height:92vh;border:1px solid #d8d3c7;border-radius:12px;padding:20px;background:#faf8f2;color:#30382e}
+.id-camera-dialog::backdrop{background:#18201999}
+.id-camera-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.id-camera-heading h2{margin:0}
+.id-camera-heading button{border:0;background:transparent;cursor:pointer}
+.id-camera-dialog video{width:100%;max-height:55vh;object-fit:contain;background:#202820;border-radius:8px;margin:12px 0}
+.id-camera-dialog video[hidden]{display:none}
+.helper-file-action:has(input:disabled){opacity:.5}
+.guest-name-picker{position:relative;min-width:0}
+.guest-name-options{position:absolute;z-index:12;top:calc(100% - 22px);left:0;right:0;max-height:240px;overflow:auto;margin:0;padding:4px;list-style:none;border:1px solid #d8d4c9;border-radius:6px;background:#fffefa;box-shadow:0 6px 18px #303b3226}
+.guest-name-options li{padding:9px 12px;cursor:pointer;color:#303b32}
+.guest-name-options li:hover,.guest-name-options li[aria-selected=true]{background:#e9eee5}

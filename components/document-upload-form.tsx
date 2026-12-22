@@ -5,6 +5,7 @@ import { FileUp, LoaderCircle, Plus, X } from "lucide-react";
 import { readVerifiedGuest } from "@/lib/guest-session";
 import { createGuestUploadClient } from "@/lib/supabase/guest-upload";
 import { RsvpIdField, uploadPrearrivalDocument } from "@/components/guest-id-upload";
+import { GuestNameInput, splitGuestName } from "@/components/guest-name-input";
 
 type Receipt = { id: string; guest_name: string; created_at: string };
 const RECEIPTS_KEY = "wedding-prearrival-receipts";
@@ -17,8 +18,8 @@ function localReceipts(): Receipt[] {
 function DocumentRow({ initialName, another, onRemove, onUploaded }: {
   initialName: { first: string; last: string }; another: boolean; onRemove: () => void; onUploaded: (receipt: Receipt) => void;
 }) {
-  const [first, setFirst] = useState(initialName.first);
-  const [last, setLast] = useState(initialName.last);
+  const [name, setName] = useState([initialName.first, initialName.last].filter(Boolean).join(" "));
+  const { first, last } = splitGuestName(name);
   const [file, setFile] = useState<File | null>(null);
   const [version, setVersion] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -42,10 +43,7 @@ function DocumentRow({ initialName, another, onRemove, onUploaded }: {
     <div className="rsvp-party-heading"><strong>{another ? "Additional guest" : "Your details"}</strong>
       {another && <button type="button" onClick={onRemove} aria-label="Remove guest form"><X size={15}/> Remove</button>}
     </div>
-    <div className="rsvp-party-names">
-      <label className="field"><span>First name</span><input required maxLength={80} value={first} onChange={(e) => { setFirst(e.target.value); setStatus(null); }} autoComplete="off"/></label>
-      <label className="field"><span>Last name</span><input maxLength={80} value={last} onChange={(e) => { setLast(e.target.value); setStatus(null); }} autoComplete="off"/></label>
-    </div>
+    <GuestNameInput value={name} onChange={value => { setName(value); setStatus(null); }}/>
     <RsvpIdField name="check-in" version={version} onChange={(value) => { setFile(value); setStatus(null); }}/>
     <button className="submit-rsvp" type="submit" disabled={!file || !first.trim() || busy}>
       {busy ? <><LoaderCircle size={16} className="spin"/> Uploading…</> : <><FileUp size={16}/> Upload document</>}

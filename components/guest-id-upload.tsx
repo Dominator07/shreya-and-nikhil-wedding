@@ -10,6 +10,18 @@ export function RsvpIdField({ name, onChange, version }: { name: string; onChang
   </label>;
 }
 
+async function retryOldUploadCleanup(client: SupabaseClient) {
+  try {
+    const { data, error } = await client.rpc("my_pending_id_cleanup");
+    if (error || !Array.isArray(data) || !data.length) return;
+    const paths = data as string[];
+    const removed = await client.storage.from("guest-id-proofs").remove(paths);
+    if (!removed.error) await client.rpc("confirm_my_id_cleanup", { p_paths: paths });
+  } catch {
+    // The database keeps the cleanup queue for the next upload attempt.
+  }
+}
+
 async function uploadDocument(file: File, register: (client: SupabaseClient, path: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
   const types: Record<string, string> = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "application/pdf": "pdf" };
   const inferred: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf" };
@@ -25,6 +37,7 @@ async function uploadDocument(file: File, register: (client: SupabaseClient, pat
     if (result.error || !result.data.session) throw new Error("Couldn’t start the ID upload session.");
     session = result.data.session;
   }
+  await retryOldUploadCleanup(client);
   const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
   const uploaded = await client.storage.from("guest-id-proofs").upload(path, file, { contentType, upsert: false });
   if (uploaded.error) throw new Error("Couldn’t upload the ID file.");
@@ -39,17 +52,19 @@ async function uploadDocument(file: File, register: (client: SupabaseClient, pat
     }
     throw new Error("Couldn’t register the ID file.");
   }
-  return "data" in registered ? registered.data : null;
+  await retryOldUploadCleanup(client);
+  const data = registered.data;
+  return data && typeof data === "object" && "id" in data ? data.id : data;
 }
 
 export function uploadPrearrivalDocument(file: File, first: string, last: string) {
-  return uploadDocument(file, (client, path) => client.rpc("register_prearrival_document", {
+  return uploadDocument(file, (client, path) => client.rpc("replace_my_prearrival_document", {
     p_first_name: first.trim(), p_last_name: last.trim(), p_path: path,
   }));
 }
 
 export function uploadHelperDocument(file: File, token: string, guestId: string) {
-  return uploadDocument(file, (client, path) => client.rpc("helper_register_guest_document", {
+  return uploadDocument(file, (client, path) => client.rpc("replace_my_helper_document", {
     p_token: token, p_guest_id: guestId, p_path: path,
   }));
 }
