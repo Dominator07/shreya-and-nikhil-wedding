@@ -26,74 +26,20 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
   const load = useCallback(async () => {
     const rows: Person[] = [];
     for (let start = 0; ; start += 500) {
-      const { data, error } = await client.rpc("hotel_checkin_roster", { p_query: "" })
+      const { data, error } = await client.rpc("hotel_roster_with_id_status")
         .order("person_id").range(start, start + 499);
       if (error) {
         setNotice("Couldn’t load the guest list. Please sign in again or check hotel access.");
         setLoading(false); return;
       }
       const page = (data ?? []) as Person[];
-      rows.push(...page.map(p => ({ ...p, id_uploaded: null,
+      rows.push(...page.map(p => ({ ...p,
         room_key: p.property_type && (p.room_number || (p.property_type === "villa" && p.property_name))
           ? `${p.property_type}:${(p.room_number || p.property_name || "").trim().toLowerCase()}` : null
       })));
       if (page.length < 500) break;
     }
-    const uploaded = new Set<string>();
-    let indexed = true;
-    for (let start = 0; ; start += 500) {
-      const { data, error } = await client.rpc("hotel_document_index").order("id").range(start, start + 499);
-      if (error) { indexed = false; uploaded.clear(); break; }
-      const page = (data ?? []) as { guest_id: string | null }[];
-      page.forEach(doc => { if (doc.guest_id) uploaded.add(doc.guest_id); });
-      if (page.length < 500) break;
-    }
-    let documentsAvailable = true;
-    if (!indexed) {
-    // The review list identifies names with files; resolve each candidate to a
-    // roster ID before marking it uploaded, including duplicate names.
-    const names = new Set<string>();
-    for (let start = 0; ; start += 500) {
-      const { data, error } = await client.rpc("hotel_id_review_list").order("id").range(start, start + 499);
-      if (error) { documentsAvailable = false; break; }
-      const page = (data ?? []) as { guest_name: string }[];
-      page.forEach(doc => names.add(doc.guest_name.trim().toLowerCase()));
-      if (page.length < 500) break;
-    }
-    const candidates = [...new Set(rows.filter(p => names.has(p.guest_name.trim().toLowerCase())).map(p => p.guest_name))];
-    const uniqueNames = new Map<string, string[]>();
-    for (const person of rows) {
-      const key = person.guest_name.trim().toLowerCase();
-      uniqueNames.set(key, [...(uniqueNames.get(key) ?? []), person.person_id]);
-    }
-    if (documentsAvailable) {
-      for (let i = 0; i < candidates.length; i += 8) {
-        const results = await Promise.all(candidates.slice(i, i + 8).map(name =>
-          client.rpc("hotel_search_guest_documents", { p_query: name })));
-        for (const result of results) {
-          if (result.error) { documentsAvailable = false; continue; }
-          for (const doc of (result.data ?? []) as { guest_id: string; guest_name: string; documents: unknown[]; property_name: string | null }[]) {
-            if (!doc.documents?.length) continue;
-            if (doc.property_name !== "Unverified submission") uploaded.add(doc.guest_id);
-            else {
-              const matches = uniqueNames.get(doc.guest_name.trim().toLowerCase()) ?? [];
-              if (matches.length === 1) uploaded.add(matches[0]);
-            }
-          }
-        }
-      }
-    }
-    }
-    const sides = new Map<string, GuestSide | null>();
-    for (let start = 0; ; start += 500) {
-      const { data, error } = await client.rpc("hotel_guest_sides").order("person_id").range(start, start + 499);
-      if (error) break; // The column is available after migration 015.
-      const page = (data ?? []) as { person_id: string; guest_side: GuestSide | null }[];
-      page.forEach(row => sides.set(row.person_id, row.guest_side));
-      if (page.length < 500) break;
-    }
-    setPeople(rows.map(p => ({ ...p, guest_side: sides.get(p.person_id) ?? null,
-      id_uploaded: documentsAvailable ? uploaded.has(p.person_id) : null })));
+    setPeople(rows);
     setLoading(false);
   }, [client]);
 
@@ -217,9 +163,9 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
               {index === 0 && <th scope="rowgroup" rowSpan={group.length} className="room-cell">{accommodationDisplay(first.property_type, first.property_name, first.room_number)}</th>}
               <td><strong>{p.guest_name}</strong></td><td>{p.whatsapp || "—"}</td><td>{p.guest_side ? guestSideLabels[p.guest_side] : "—"}</td>
               <td><span className={p.id_uploaded ? "hotel-id-present" : "hotel-id-missing"}>{p.id_uploaded === null ? "Unavailable" : p.id_uploaded ? "Uploaded" : "Pending"}</span>
-                <button className="table-inline-action" type="button" disabled={busy} onClick={() => { setUploadingFor(p); setEditing(null); setNotice(""); }}>
+                {!p.id_uploaded && <button className="table-inline-action" type="button" disabled={busy} onClick={() => { setUploadingFor(p); setEditing(null); setNotice(""); }}>
                   <Upload size={14}/> Upload ID
-                </button></td>
+                </button>}</td>
               {index === 0 && <td rowSpan={group.length}><span className="hotel-room-status">{status}</span>
                 <button className="table-inline-action" type="button" disabled={busy} onClick={() => void setGroupCheckin(group, !complete)}>
                   {complete ? <Undo2 size={14}/> : <Check size={14}/>} {complete ? "Undo check-in" : "Check in room"}

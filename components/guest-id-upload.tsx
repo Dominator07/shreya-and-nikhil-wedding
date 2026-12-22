@@ -47,3 +47,9 @@ export function uploadPrearrivalDocument(file: File, first: string, last: string
     p_first_name: first.trim(), p_last_name: last.trim(), p_path: path,
   }));
 }
+
+export function uploadHelperDocument(file: File, token: string, guestId: string) {
+  return uploadDocument(file, (client, path) => client.rpc("helper_register_guest_document", {
+    p_token: token, p_guest_id: guestId, p_path: path,
+  }));
+}

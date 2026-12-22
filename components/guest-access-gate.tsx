@@ -14,7 +14,7 @@ const TEAM_KEY = "nikhil-shreya-chat-team";
 export function GuestAccessGate({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const isAdminPage = pathname?.startsWith("/admin") || pathname?.startsWith("/hotel");
+  const isAdminPage = pathname?.startsWith("/admin") || pathname?.startsWith("/hotel") || pathname?.replace(/\/$/, "") === "/helper";
   const isPreArrivalPage = ["/check-in", "/documents", "/rsvp"].includes(pathname?.replace(/\/$/, "") ?? "");
   const [guest, setGuest] = useState<VerifiedGuest | null>(null);
   const [firstName, setFirstName] = useState("");

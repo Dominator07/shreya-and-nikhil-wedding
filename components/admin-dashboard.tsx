@@ -5,6 +5,7 @@ import type { Session } from "@supabase/supabase-js";
 import Link from "next/link";
 import { LogOut, MessageCircle, Send, Sparkles, Trash2 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { HelperLinkControl } from "@/components/helper-link-control";
 import { AmenityManager } from "@/components/amenity-manager";
 import { GuestMasterManager } from "@/components/guest-master-manager";
 import { PortalSignIn } from "@/components/portal-sign-in";
@@ -144,7 +145,7 @@ export function AdminDashboard({ tab = "master" }: { tab?: "master" | "updates" 
     <div className="hotel-portal-content"><div className="admin-dashboard">
     {message && <p className="admin-status" role="status">{message}</p>}
     {shareText && <p className="admin-status">Ready to share? <a href={whatsappShareUrl(shareText)} target="_blank" rel="noreferrer">Open WhatsApp with the published message</a> <button type="button" onClick={() => setShareText("")}>Dismiss</button></p>}
-    {tab === "master" ? supabase && <GuestMasterManager client={supabase} onImported={() => void loadDashboard()} /> : <>
+    {tab === "master" ? supabase && <><HelperLinkControl client={supabase}/><GuestMasterManager client={supabase} onImported={() => void loadDashboard()} /></> : <>
     {accessDenied ? <section className="admin-card"><h2>Admin access isn’t enabled yet</h2><p className="admin-muted">The login worked, but Supabase blocked the admin queries. Run the latest SQL migration in your project, then refresh this page.</p></section> : <>
       <section className="admin-card"><div className="admin-section-heading"><div><p className="eyebrow">Updates page · direct note</p><h2>A note from us</h2></div><button className="admin-secondary admin-danger-action" type="button" onClick={() => void clearUpdates()} disabled={busy}><Trash2 size={15}/> Reset guest Updates</button></div><form className="admin-update-form" onSubmit={publishUpdate}><textarea value={updateDraft} onChange={(e) => setUpdateDraft(e.target.value)} maxLength={2000} placeholder="Share a timing change or useful note…" required/><div className="admin-share-actions"><button className="admin-button" type="submit" disabled={busy || updateDraft.trim().length < 2}><Send size={16}/> Publish update</button><button className="admin-secondary" type="submit" value="share" disabled={busy || updateDraft.trim().length < 2}><MessageCircle size={16}/> Publish & share</button></div></form><div className="admin-list">{updates.map((item) => <article className="admin-list-row" key={item.id}><div><time>{localTime(item.created_at)}</time><p>{item.message}</p></div><a className="admin-secondary" href={whatsappShareUrl(item.message)} target="_blank" rel="noreferrer"><MessageCircle size={15}/> Share</a><button className="admin-icon-button" aria-label="Delete update" onClick={() => void deleteRow("live_updates", item.id)}><Trash2 size={16}/></button></article>)}{!updates.length && <p className="admin-muted">No live updates have been posted.</p>}</div></section>
       <AmenityManager />

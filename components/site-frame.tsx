@@ -10,6 +10,7 @@ export function SiteFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const isHotel = /^\/hotel(?:\/|$)/.test(pathname ?? "");
   const isAdmin = /^\/admin(?:\/|$)/.test(pathname ?? "");
+  if (pathname?.replace(/\/$/, "") === "/helper") return <div className="hotel-shell"><main>{children}</main></div>;
   if (isAdmin) return <div className="hotel-shell admin-shell"><main>{children}</main></div>;
   if (isHotel) return <div className="hotel-shell"><main>{children}</main></div>;
 
