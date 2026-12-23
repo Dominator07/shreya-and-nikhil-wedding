@@ -568,6 +568,7 @@ body{font-size:16px;line-height:1.6;background:#f9f8f4;color:var(--ink)}
 .hotel-data-table .table-inline-action{display:flex;align-items:center;gap:5px;margin-top:5px;padding:4px 0;border:0;background:transparent;color:#405344;font:600 13px var(--sans);text-align:left;cursor:pointer}
 .helper-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
 .hotel-data-table .helper-file-action{position:relative;display:inline-flex;margin:0;white-space:nowrap}
+.helper-file-action{position:relative;display:inline-flex;align-items:center;gap:5px;overflow:hidden;cursor:pointer}
 .helper-file-action input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .helper-file-action:focus-within{outline:2px solid #52644e;outline-offset:3px;border-radius:3px}
 .hotel-data-table .hotel-roster-actions{gap:6px}
