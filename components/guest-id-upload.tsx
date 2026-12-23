@@ -4,7 +4,7 @@ import { createGuestUploadClient } from "@/lib/supabase/guest-upload";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function RsvpIdField({ name, onChange, version }: { name: string; onChange: (file: File | null) => void; version: number }) {
-  return <label className="field rsvp-id-field"><span>ID for {name} <small>Optional</small></span>
+  return <label className="field rsvp-id-field"><span>ID for {name}</span>
     <input key={version} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={(event) => onChange(event.target.files?.[0] ?? null)}/>
     <small className="field-hint">Strongly recommended for smoother check-in. Aadhaar, PAN, driving licence or passport · JPG, PNG, WebP or PDF up to 5 MB.</small>
   </label>;

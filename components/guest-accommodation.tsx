@@ -127,9 +127,9 @@ export function GuestAccommodation() {
         {!ownLoading && detailsVisible && ownStay && <><h3>{ownStay.display_name}</h3><StayDetails stay={ownStay}/></>}
         {!ownLoading && (!detailsVisible || !ownStay) && ownStatus && <p className="accommodation-status">{ownStatus}</p>}
       </article>
-      <div className="accommodation-search-panel">
+      {searchVisible && <div className="accommodation-search-panel">
         <p className="accommodation-card-label" id="guest-accommodation-title">Find another guest</p>
-        {searchVisible ? <>
+        <>
           <p className="accommodation-search-note">Search by first or last name to find an assigned room or villa.</p>
           <form className="accommodation-search-form" onSubmit={findGuest}>
             <label className="sr-only" htmlFor="guest-stay-search">Guest name</label>
@@ -137,8 +137,8 @@ export function GuestAccommodation() {
             <button type="submit" disabled={searching}>{searching ? <LoaderCircle size={17} className="spin"/> : <Search size={17}/>}<span>{searching ? "Searching" : "Search"}</span></button>
           </form>
           {matches.length > 0 && <ul className="guest-stay-results" aria-label="Guest stay search results">{matches.map((stay) => <li key={stay.guest_id}><h3>{stay.display_name}</h3><StayDetails stay={stay}/></li>)}</ul>}
-        </> : <p className="accommodation-status">Guest accommodation details will be shared closer to the celebration.</p>}
+        </>
         {searchStatus && <p className="accommodation-status" role="status">{searchStatus}</p>}
-      </div>
+      </div>}
   </section>;
 }

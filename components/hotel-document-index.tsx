@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { Download, Search, Trash2 } from "lucide-react";
+import { HotelAddGuest } from "@/components/hotel-add-guest";
 
 type DocumentRecord = { id: string; object_path: string; display_filename: string };
 type Entry = DocumentRecord & { guest_id: string | null; guest_name: string; room_number: string | null; created_at: string };
@@ -22,6 +23,7 @@ export function HotelDocumentIndex({ client, revision, busy, onDownload, onRemov
   const [guestQuery, setGuestQuery] = useState("");
   const [matches, setMatches] = useState<Guest[]>([]);
   const [selected, setSelected] = useState("");
+  const [addingGuest, setAddingGuest] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -95,13 +97,13 @@ export function HotelDocumentIndex({ client, revision, busy, onDownload, onRemov
     await load();
   }
 
-  async function link() {
-    if (!linking || !selected || saving) return;
+  async function link(guestId = selected) {
+    if (!linking || !guestId || saving) return;
     setSaving(true);
-    const { error } = await client.rpc("hotel_link_unverified_document", { p_document_id: linking.id, p_guest_id: selected });
+    const { error } = await client.rpc("hotel_link_unverified_document", { p_document_id: linking.id, p_guest_id: guestId });
     setSaving(false);
     if (error) { setNotice("Couldn’t link the document."); return; }
-    setNotice("Document linked to the selected guest."); setLinking(null); setGuestQuery(""); onChanged();
+    setNotice("Document linked to the selected guest."); setLinking(null); setAddingGuest(false); setGuestQuery(""); onChanged();
   }
 
   return <section className="hotel-id-index">
@@ -122,7 +124,10 @@ export function HotelDocumentIndex({ client, revision, busy, onDownload, onRemov
         <option value="">Select guest</option>{matches.map(p => <option key={p.person_id} value={p.person_id}>{p.guest_name} · {p.room_number || "No room"}</option>)}
       </select></label>
       <div className="hotel-roster-actions"><button disabled={!selected || saving} onClick={() => void link()}>Link document</button>
-        <button onClick={() => { setLinking(null); setGuestQuery(""); }}>Cancel</button></div>
+        <button onClick={() => setAddingGuest(!addingGuest)}>{addingGuest ? "Close form" : "Guest missing? Add guest"}</button>
+        <button onClick={() => { setLinking(null); setAddingGuest(false); setGuestQuery(""); }}>Cancel</button></div>
+      {addingGuest && <HotelAddGuest client={client} initialName={linking.guest_name} submitLabel="Add guest and link ID"
+        onCancel={() => setAddingGuest(false)} onCreated={id => { setAddingGuest(false); void link(id); }}/>}
     </section>}
     {loading ? <p role="status">Loading IDs…</p> : <>
       <p>{filtered.length} documents</p>

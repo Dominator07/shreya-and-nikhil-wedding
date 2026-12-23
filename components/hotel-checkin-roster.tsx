@@ -2,8 +2,9 @@
 
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { Check, Pencil, Search, Undo2, Upload } from "lucide-react";
+import { Check, Pencil, Plus, Search, Undo2, Upload } from "lucide-react";
 import { StaffDocumentUpload } from "@/components/staff-document-upload";
+import { HotelAddGuest } from "@/components/hotel-add-guest";
 import { guestSideLabels, type GuestSide } from "@/lib/guest-side";
 import { accommodationDisplay, accommodationLabels, type AccommodationType, type StoredAccommodationType } from "@/lib/accommodation";
 
@@ -21,6 +22,7 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
   const [notice, setNotice] = useState("");
   const [editing, setEditing] = useState<Person | null>(null);
   const [uploadingFor, setUploadingFor] = useState<Person | null>(null);
+  const [adding, setAdding] = useState(false);
   const [type, setType] = useState<AccommodationType | "">("");
   const [room, setRoom] = useState("");
 
@@ -101,6 +103,12 @@ export function HotelCheckinRoster({ client, revision }: { client: SupabaseClien
   return <section className="hotel-roster" aria-labelledby="hotel-roster-title">
     <h2 id="hotel-roster-title">Master List</h2>
     <p>Guests sharing a room are grouped together. Mark the room as checked in when the keys are released.</p>
+    <div className="hotel-roster-actions"><button type="button" onClick={() => {
+      setAdding(!adding); setEditing(null); setUploadingFor(null); setNotice("");
+    }}><Plus size={15}/> {adding ? "Close form" : "Add guest"}</button></div>
+    {adding && <HotelAddGuest client={client} onCancel={() => setAdding(false)} onCreated={() => {
+      setAdding(false); setQuery(""); setNotice("Guest added. You can now allocate their room."); void load();
+    }}/>}
     <label className="field hotel-search"><span>Find a guest or room</span><div><Search size={18}/>
       <input type="search" value={query} placeholder="Name, room, villa or WhatsApp" onChange={e => setQuery(e.target.value)}/>
     </div></label>
