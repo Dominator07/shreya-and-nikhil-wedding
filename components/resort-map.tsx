@@ -96,13 +96,17 @@ export function ResortMap({ includeGuestStay = false }: { includeGuestStay?: boo
       <div className="map-zoom-controls"><button type="button" onClick={() => setZoom((value) => Math.max(1, value - 0.25))} aria-label="Zoom out" disabled={zoom <= 1}><Minus size={17}/></button><span>{Math.round(zoom * 100)}%</span><button type="button" onClick={() => setZoom((value) => Math.min(2.5, value + 0.25))} aria-label="Zoom in" disabled={zoom >= 2.5}><Plus size={17}/></button><button type="button" onClick={() => { setZoom(1); setSelected(null); }} aria-label="Reset map"><RotateCcw size={16}/></button></div>
     </div>
     {guestStay && !stayLocation && <p className="map-section-copy" role="status">Your stay is {accommodationDisplay(guestStay.property_type, guestStay.property_name, guestStay.room_number)}. Its position has not yet been identified on this map.</p>}
+    <div className={`map-status${selected ? " map-status-selected" : ""}`} aria-live="polite">
+      {selected ? <><MapPin size={20} aria-hidden="true"/><div><strong>{selected.event}</strong><span>{selected.venue}</span></div>
+        <button type="button" onClick={() => setSelected(null)}><X size={15}/> Clear</button></> :
+        <span>Select a function above or tap a map pin to highlight its venue.</span>}
+    </div>
     <div ref={mapFrame} className="resort-map-frame" aria-label="Scrollable resort map. Use the venue buttons to identify event locations.">
       <div ref={mapArtwork} className="map-artwork" style={{ width: `${zoom * 100}%` }}>
         <Image src={siteAsset("/maps/grape-county-resort-map.png")} alt="Illustrated Grape County map with roads, cottages, facilities, The Deck, The Turf, Amphitheatre and Tent Forest 201–207" width={2400} height={1697} sizes="(max-width: 1100px) 100vw, 1100px" />
         <span className="map-name-patch" aria-hidden="true">The Deck</span>
-        {mapPlaces.map((venue) => <button className={`map-marker${venue.personal ? " personal-map-marker" : ""}${selected?.id === venue.id ? " selected" : ""}${venue.x < 15 ? " label-edge-left" : venue.x > 85 ? " label-edge-right" : ""}`} key={venue.id} type="button" style={{ left: `${venue.x}%`, top: `${venue.y}%` }} onClick={() => setSelected((current) => current?.id === venue.id ? null : venue)} aria-label={selected?.id === venue.id ? `Clear ${venue.event} selection` : `Select ${venue.event} at ${venue.venue}`} aria-pressed={selected?.id === venue.id}><i className="map-marker-dot" aria-hidden="true"/>{selected?.id === venue.id && <><i className="map-marker-leader" aria-hidden="true"/><span className="map-marker-label">{venue.event} · {venue.venue}</span></>}</button>)}
+        {mapPlaces.map((venue) => <button className={`map-marker${venue.personal ? " personal-map-marker" : ""}${selected?.id === venue.id ? " selected" : ""}${venue.x < 15 ? " label-edge-left" : venue.x > 85 ? " label-edge-right" : ""}`} key={venue.id} type="button" style={{ left: `${venue.x}%`, top: `${venue.y}%` }} onClick={() => setSelected((current) => current?.id === venue.id ? null : venue)} aria-label={selected?.id === venue.id ? `Clear ${venue.event} selection` : `Select ${venue.event} at ${venue.venue}`} aria-pressed={selected?.id === venue.id}><i className="map-marker-dot" aria-hidden="true"/>{selected?.id === venue.id && <><i className="map-marker-leader" aria-hidden="true"/><span className="map-marker-label"><strong>{venue.event}</strong><small>{venue.venue}</small></span></>}</button>)}
       </div>
     </div>
-    <div className="map-status" aria-live="polite">{selected ? <><strong>{selected.event} · {selected.venue}</strong><span>{selected.personal ? "Your assigned accommodation is marked on the map." : `Highlighted on the resort map as “${selected.mapLabel}”.`}</span><button type="button" onClick={() => setSelected(null)}><X size={15}/> Clear selection</button></> : <span>Select a function above or tap a map pin to highlight its venue.</span>}</div>
   </section>;
 }

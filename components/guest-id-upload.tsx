@@ -1,6 +1,7 @@
 "use client";
 
 import { createGuestUploadClient } from "@/lib/supabase/guest-upload";
+import { cleanupSupersededIds } from "@/lib/supabase/id-cleanup";
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 export function RsvpIdField({ name, onChange, version }: { name: string; onChange: (file: File | null) => void; version: number }) {
@@ -8,18 +9,6 @@ export function RsvpIdField({ name, onChange, version }: { name: string; onChang
     <input key={version} type="file" accept="image/jpeg,image/png,image/webp,application/pdf,.pdf" onChange={(event) => onChange(event.target.files?.[0] ?? null)}/>
     <small className="field-hint">Strongly recommended for smoother check-in. Aadhaar, PAN, driving licence or passport · JPG, PNG, WebP or PDF up to 5 MB.</small>
   </label>;
-}
-
-async function retryOldUploadCleanup(client: SupabaseClient) {
-  try {
-    const { data, error } = await client.rpc("my_pending_id_cleanup");
-    if (error || !Array.isArray(data) || !data.length) return;
-    const paths = data as string[];
-    const removed = await client.storage.from("guest-id-proofs").remove(paths);
-    if (!removed.error) await client.rpc("confirm_my_id_cleanup", { p_paths: paths });
-  } catch {
-    // The database keeps the cleanup queue for the next upload attempt.
-  }
 }
 
 async function uploadDocument(file: File, register: (client: SupabaseClient, path: string) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
@@ -37,7 +26,7 @@ async function uploadDocument(file: File, register: (client: SupabaseClient, pat
     if (result.error || !result.data.session) throw new Error("Couldn’t start the ID upload session.");
     session = result.data.session;
   }
-  await retryOldUploadCleanup(client);
+  await cleanupSupersededIds(client);
   const path = `${session.user.id}/${crypto.randomUUID()}.${extension}`;
   const uploaded = await client.storage.from("guest-id-proofs").upload(path, file, { contentType, upsert: false });
   if (uploaded.error) throw new Error("Couldn’t upload the ID file.");
@@ -52,7 +41,7 @@ async function uploadDocument(file: File, register: (client: SupabaseClient, pat
     }
     throw new Error("Couldn’t register the ID file.");
   }
-  await retryOldUploadCleanup(client);
+  await cleanupSupersededIds(client);
   const data = registered.data;
   return data && typeof data === "object" && "id" in data ? data.id : data;
 }

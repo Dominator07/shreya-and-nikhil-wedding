@@ -6,6 +6,7 @@ import { Camera, FileUp, Upload } from "lucide-react";
 import { GuestNameInput, splitGuestName } from "@/components/guest-name-input";
 import { IdCamera } from "@/components/id-camera";
 import { uploadPrearrivalDocument } from "@/components/guest-id-upload";
+import { cleanupSupersededIds } from "@/lib/supabase/id-cleanup";
 
 type Match = { person_id: string; guest_name: string; room_number: string | null; property_name: string | null };
 
@@ -51,6 +52,7 @@ export function StaffDocumentUpload({ client, initialName = "", onDone, onCancel
           await client.storage.from("guest-id-proofs").remove([path]);
           throw new Error("Couldn’t register the document.");
         }
+        await cleanupSupersededIds(client);
       }
       setFile(null); setMatches([]); setSelected(""); onDone();
     } catch (error) {

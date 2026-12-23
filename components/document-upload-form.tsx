@@ -90,15 +90,15 @@ export function DocumentUploadForm() {
 
   return <div className="rsvp-form-wrap">
     {ready && <div className="rsvp-form document-upload-rows">
-      <p className="field-hint">Enter the name for each document. Only upload documents you have permission to share. The hotel will review them before check-in.</p>
-      {rows.map((id) => <DocumentRow key={id} initialName={id === 0 ? initialName : { first: "", last: "" }} another={id !== 0}
-        onUploaded={remember} onRemove={() => setRows((current) => current.filter((row) => row !== id))}/>)}
       {receipts.length > 0 && <section className="upload-receipts" aria-label="Previous uploads">
-        <h3>Documents already uploaded</h3>
+        <h3>Documents you have already uploaded</h3>
         <p>Uploads from this browser’s guest session are listed here.</p>
         <ul>{receipts.map(receipt => <li key={receipt.id}><strong>{receipt.guest_name}</strong> · Uploaded {new Date(receipt.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</li>)}</ul>
         {historyNote && <small>{historyNote}</small>}
       </section>}
+      <p className="field-hint">Enter the name for each document. Only upload documents you have permission to share. The hotel will review them before check-in.</p>
+      {rows.map((id) => <DocumentRow key={id} initialName={id === 0 ? initialName : { first: "", last: "" }} another={id !== 0}
+        onUploaded={remember} onRemove={() => setRows((current) => current.filter((row) => row !== id))}/>)}
       <button type="button" className="rsvp-add-guest" onClick={() => { setRows((current) => [...current, nextId]); setNextId((value) => value + 1); }}><Plus size={16}/> Add another guest</button>
     </div>}
   </div>;

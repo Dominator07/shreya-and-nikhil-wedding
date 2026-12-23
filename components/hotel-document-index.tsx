@@ -66,37 +66,6 @@ export function HotelDocumentIndex({ client, revision, busy, onDownload, onRemov
       .some(v => v?.toLowerCase().includes(term)));
   }, [entries, query]);
 
-  const olderLinkedDocuments = useMemo(() => {
-    const groups = new Map<string, Entry[]>();
-    for (const entry of entries) {
-      if (!entry.guest_id) continue;
-      groups.set(entry.guest_id, [...(groups.get(entry.guest_id) ?? []), entry]);
-    }
-    return [...groups.values()].flatMap(group => group.sort((a, b) =>
-      Date.parse(b.created_at) - Date.parse(a.created_at) || b.id.localeCompare(a.id)).slice(1));
-  }, [entries]);
-
-  async function keepLatest() {
-    if (saving || !olderLinkedDocuments.length || !window.confirm(
-      `Permanently delete ${olderLinkedDocuments.length} older ID file(s) for linked guests? The newest file for each guest will be kept. Unlinked submissions are excluded.`
-    )) return;
-    setSaving(true); setNotice("");
-    let removed = 0;
-    for (const doc of olderLinkedDocuments) {
-      const file = await client.storage.from("guest-id-proofs").remove([doc.object_path]);
-      if (file.error) break;
-      const record = await client.rpc("hotel_remove_guest_document_record", { p_id: doc.id });
-      if (record.error) break;
-      removed++;
-    }
-    setSaving(false);
-    setNotice(removed === olderLinkedDocuments.length
-      ? "Older linked IDs removed. The latest file was kept for each guest."
-      : `Removed ${removed} older ID(s). Cleanup stopped; refresh and check hotel access before retrying.`);
-    onChanged();
-    await load();
-  }
-
   async function link(guestId = selected) {
     if (!linking || !guestId || saving) return;
     setSaving(true);
@@ -111,10 +80,6 @@ export function HotelDocumentIndex({ client, revision, busy, onDownload, onRemov
       <input type="search" value={query} onChange={e => setQuery(e.target.value)} placeholder="Guest name or room number"/>
     </div></label>
     {legacy && <p className="form-status">Showing stored IDs using the existing document service. Linking unverified submissions requires the latest hotel migration.</p>}
-    {!legacy && olderLinkedDocuments.length > 0 && <button type="button" className="hotel-upload-trigger"
-      disabled={busy || saving} onClick={() => void keepLatest()}>
-      <Trash2 size={15}/> Keep latest per linked guest · remove {olderLinkedDocuments.length} older
-    </button>}
     {notice && <p role="status" className="form-status">{notice}</p>}
     {linking && <section className="hotel-room-editor">
       <h3>Link submission · {linking.guest_name}</h3>

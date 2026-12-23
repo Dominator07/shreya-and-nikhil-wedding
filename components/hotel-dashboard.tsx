@@ -10,6 +10,7 @@ import { StaffDocumentUpload } from "@/components/staff-document-upload";
 import { HotelDocumentIndex } from "@/components/hotel-document-index";
 import { HotelCheckinRoster } from "@/components/hotel-checkin-roster";
 import { PortalSignIn } from "@/components/portal-sign-in";
+import { cleanupSupersededIds } from "@/lib/supabase/id-cleanup";
 
 type DocumentRecord = { id: string; object_path: string; display_filename: string };
 
@@ -44,6 +45,15 @@ export function HotelDashboard({ tab = "master" }: { tab?: "master" | "ids" }) {
     });
     return () => { active = false; };
   }, [client, session]);
+
+  useEffect(() => {
+    if (!client || !allowed) return;
+    const clean = () => { void cleanupSupersededIds(client, true); };
+    clean();
+    const timer = window.setInterval(clean, 60_000);
+    window.addEventListener("focus", clean);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", clean); };
+  }, [client, allowed]);
 
   async function download(doc: DocumentRecord) {
     if (!client) return;
