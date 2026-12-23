@@ -96,7 +96,7 @@ export function DocumentUploadForm() {
         <ul>{receipts.map(receipt => <li key={receipt.id}><strong>{receipt.guest_name}</strong> · Uploaded {new Date(receipt.created_at).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</li>)}</ul>
         {historyNote && <small>{historyNote}</small>}
       </section>}
-      <p className="field-hint">Enter the name for each document. Only upload documents you have permission to share. The hotel will review them before check-in.</p>
+      <p className="field-hint">For better record keeping, add the guest’s name along with the document.</p>
       {rows.map((id) => <DocumentRow key={id} initialName={id === 0 ? initialName : { first: "", last: "" }} another={id !== 0}
         onUploaded={remember} onRemove={() => setRows((current) => current.filter((row) => row !== id))}/>)}
       <button type="button" className="rsvp-add-guest" onClick={() => { setRows((current) => [...current, nextId]); setNextId((value) => value + 1); }}><Plus size={16}/> Add another guest</button>
